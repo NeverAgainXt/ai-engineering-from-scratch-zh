@@ -11,7 +11,7 @@ const FALLBACK_START = '<!-- AIFS:LESSON-FALLBACK:START -->';
 const FALLBACK_END = '<!-- AIFS:LESSON-FALLBACK:END -->';
 const HUBS_START = '<!-- AIFS:LESSON-HUBS:START -->';
 const HUBS_END = '<!-- AIFS:LESSON-HUBS:END -->';
-const LESSON_QUERY_NAMES = new Set(['path', 'track', 'fromTrack', 'learningPath', 'lang', 'ttsTest', 'legacy']);
+const LESSON_QUERY_NAMES = new Set(['path', 'track', 'fromTrack', 'learningPath', 'lang', 'playground', 'ttsTest', 'legacy']);
 const CLEAN_SEGMENT = /^[a-z0-9][a-z0-9-]*$/;
 const learnLessonIndexes = new WeakMap();
 const LEARNING_PATH_ALIASES = Object.freeze(Object.assign(Object.create(null), {
@@ -242,6 +242,17 @@ function lessonReference(ref) {
   };
 }
 
+// 课程 JSON-LD 的事实字段：来自课程文件（类型、时长、学习目标）和中文仓自己的 git 历史（修改日期）。
+// 预渲染页（site/build.js）与这里共用，缺失的字段整项省略，不写空值。
+function lessonResourceFacts(entry) {
+  const facts = {};
+  if (entry.learningResourceType) facts.learningResourceType = entry.learningResourceType;
+  if (entry.timeRequired) facts.timeRequired = entry.timeRequired;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(entry.dateModified || '')) facts.dateModified = entry.dateModified;
+  if (Array.isArray(entry.teaches) && entry.teaches.length) facts.teaches = entry.teaches;
+  return facts;
+}
+
 function lessonHead(entry, lessonPath, heading, assets) {
   const canonical = canonicalForLesson(lessonPath);
   const title = entry.seoTitle || `${entry.title} - AI Engineering from Scratch`;
@@ -263,6 +274,7 @@ function lessonHead(entry, lessonPath, heading, assets) {
         mainEntityOfPage: canonical,
         inLanguage: 'zh-CN',
         isAccessibleForFree: true,
+        ...lessonResourceFacts(entry),
         isPartOf: {
           '@type': 'Course',
           name: courseName,
@@ -377,9 +389,27 @@ function practiceLinks(lessonPath, practice) {
   return links.length ? `<p class="lesson-hub-terms lesson-practice"><span>动手练习：</span>${links.join('、')}</p>` : '';
 }
 
+const UPSTREAM_SITE = 'https://aiengineeringfromscratch.com';
+const UPSTREAM_LICENSE = 'https://github.com/rohitg00/ai-engineering-from-scratch/blob/main/LICENSE';
+
+// 英文原站的同一课：沿用原站 lessonLocation 规则。核心课去掉阶段和课程目录的数字前缀，
+// 走 /learn/<阶段>/<课程>；认证课等其它课程走 /lesson?path=。
+function upstreamLessonUrl(lessonPath) {
+  const course = /^phases\/([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)$/.exec(lessonPath || '');
+  if (course) return `${UPSTREAM_SITE}/learn/${course[1].replace(/^\d+-/, '')}/${course[2].replace(/^\d+-/, '')}`;
+  return `${UPSTREAM_SITE}/lesson?path=${encodeURIComponent(lessonPath)}`;
+}
+
+function sourceAttribution(lessonPath) {
+  if (!/^(?:phases\/[a-z0-9-]+\/[a-z0-9-]+|certifications\/[a-z0-9-]+\/lessons\/[a-z0-9-]+)$/.test(lessonPath || '')) return '';
+  return `        <p class="lesson-hub-terms lesson-source"><span>英文原文：</span><a href="${escapeHtml(upstreamLessonUrl(lessonPath))}" lang="en">AI Engineering from Scratch</a> · Rohit Ghumare · <a href="${UPSTREAM_LICENSE}">MIT 许可</a></p>`;
+}
+
 function lessonHubLinks(entry, heading, assets) {
   const hub = declaredLessonHub(entry, assets);
-  if (!hub) return '';
+  const source = sourceAttribution(entry.path);
+  // 认证课没有阶段 Hub，只保留署名原文这一行。
+  if (!hub) return source ? ['      <nav class="lesson-hub-links" aria-label="英文原文">', source, '      </nav>'].join('\n') : '';
   const terms = assets.lessonTerms && Object.prototype.hasOwnProperty.call(assets.lessonTerms, entry.path)
     ? assets.lessonTerms[entry.path] : [];
   const links = (Array.isArray(terms) ? terms : [])
@@ -391,6 +421,7 @@ function lessonHubLinks(entry, heading, assets) {
     links.length ? `        <p class="lesson-hub-terms"><span>本课术语：</span> ${links.join('、')}</p>` : '',
     sheetLinks(entry.path, assets.cheatsheets),
     practiceLinks(entry.path, assets.practice),
+    source,
     '      </nav>',
   ].filter(Boolean).join('\n');
 }
@@ -467,6 +498,11 @@ function normalizedLessonLocation(req, lessonPath, entry, assets) {
     }
   }
 
+  if (hasQuery(req, 'playground')) {
+    if (queryValue(req, 'playground') === '1') params.set('playground', '1');
+    else needsRedirect = true;
+  }
+
   if (hasQuery(req, 'ttsTest')) {
     if (isLocalRequest(req) && queryValue(req, 'ttsTest') === 'silent') {
       params.set('ttsTest', 'silent');
@@ -511,6 +547,10 @@ function learnRedirectLocation(req, lessonPath, entry) {
     if (validTrackId(fromTrack) && listedValue(entry.fromTrackIds, fromTrack)) {
       params.set('fromTrack', fromTrack);
     }
+  }
+
+  if (hasQuery(req, 'playground') && queryValue(req, 'playground') === '1') {
+    params.set('playground', '1');
   }
 
   if (hasQuery(req, 'ttsTest') && isLocalRequest(req) && queryValue(req, 'ttsTest') === 'silent') {
@@ -608,3 +648,5 @@ module.exports.lessonHeading = lessonHeading;
 
 module.exports.loadProductionAssets = loadProductionAssets;
 module.exports.lessonHubLinks = lessonHubLinks;
+module.exports.upstreamLessonUrl = upstreamLessonUrl;
+module.exports.lessonResourceFacts = lessonResourceFacts;

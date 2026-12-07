@@ -28,7 +28,7 @@ const round = (value) => Math.round(value * 1000) / 1000;
 const escape = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const PILL = 10.5;
-const pillWidth = (text) => text.length * PILL * 0.62 + PILL * 1.6;
+const pillWidth = (text) => ink.pillWidth(text, PILL);
 function placeLabels(rig) {
   const entries = rig.LABELS.map((label) => ({ label, a: k.iso(label.at, rig.P), w: pillWidth(label.text) }));
   const xs = entries.map((e) => e.a[0]);
@@ -302,7 +302,7 @@ const html = `<!DOCTYPE html>
       <div class="gm-cta">
         <p>在你自己的 GPU 上测量。</p>
         <a class="gm-btn gm-btn--primary" href="manual-sglang-101.html">阅读 SGLang 101 手册</a>
-        <a class="gm-btn" href="/lesson?path=${encodeURIComponent("phases/17-infrastructure-and-production/09-production-quantization")}">生产环境中的量化</a>
+        <a class="gm-btn" href="/lessons/17-infrastructure-and-production/09-production-quantization/">生产环境中的量化</a>
       </div>
     </section>
   </main>
