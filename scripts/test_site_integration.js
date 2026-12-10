@@ -64,7 +64,8 @@ test('project, stage, manual and Hub sources are fully generated', () => {
     for (const stage of project.stages) {
       const source = fs.readFileSync(path.join(root, project.path, 'stages', stage.id, 'docs/zh.md'), 'utf8');
       assert.equal(read(`project-content/${project.id}/stages/${stage.id}/docs/zh.md`), source);
-      assert.ok(sitemap.includes('/project/' + project.id + '/' + stage.id + '/'));
+      // sitemap 只列 canonical：第 1 阶段页的 canonical 是项目总览页。
+      assert.equal(sitemap.includes('/project/' + project.id + '/' + stage.id + '/'), stage !== project.stages[0], stage.id);
       stages++;
     }
   }
@@ -81,12 +82,12 @@ test('project, stage, manual and Hub sources are fully generated', () => {
     assert.equal(read('manuals.html').includes('href="manual-' + id + '.html"'), status === 'ready', id + ' listing status');
   }
   assert.equal(fs.readdirSync(path.join(site, 'hubs/phase')).length, 20);
-  assert.equal(fs.readdirSync(path.join(site, 'hubs/glossary')).length, 225);
+  assert.equal(fs.readdirSync(path.join(site, 'hubs/glossary')).length, 280);
   const cards = JSON.parse(read('og-cards.json')).cards;
   assert.equal(Object.keys(cards).filter(key => key.startsWith('project/')).length, 79);
   assert.deepEqual(Object.keys(cards).filter(key => key.startsWith('manual/')).sort(), publishedManualIds.map(id => 'manual/' + id));
   assert.equal(Object.keys(cards).filter(key => key.startsWith('phase/')).length, 20);
-  assert.equal(Object.keys(cards).filter(key => key.startsWith('term/')).length, 225);
+  assert.equal(Object.keys(cards).filter(key => key.startsWith('term/')).length, 280);
   const manualFiles = manualManifests.flatMap(manual => [`manual-${manual.id}.html`, `manual-${manual.id}-print.html`]);
   for (const file of ['index.html', 'catalog.html', 'glossary.html', 'project.html', 'projects.html', 'manuals.html', ...manualFiles]) {
     const head = read(file).split('</head>')[0];
@@ -110,7 +111,7 @@ test('real HTTP negotiates Hub and static lesson Markdown, serves dynamic PNG, a
   const base = `http://127.0.0.1:${server.address().port}`;
   const entry = Object.values(lessons).find(entry => entry.path.startsWith('phases/'));
   for (const [route, markdown] of [
-    [entry.canonicalUrl.replace('https://aieng-zh.cn', ''), fs.readFileSync(path.join(root, entry.path, 'docs/zh.md'), 'utf8')],
+    [entry.canonicalUrl.replace('https://aieng-zh.cn', ''), require('../api/lesson').servedMarkdown(fs.readFileSync(path.join(root, entry.path, 'docs/zh.md'), 'utf8'), entry, entry.path)],
     ['/phase/setup-and-tooling', read('agent-pages/phase/setup-and-tooling.md')],
     ['/glossary/attention', read('agent-pages/glossary/attention.md')],
   ]) {
