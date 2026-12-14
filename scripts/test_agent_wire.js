@@ -100,7 +100,7 @@ test('real REST wire preserves Chinese source, GET/HEAD parity and typed error p
   const entry = await read.json();
   assert.equal(entry.markdown, fs.readFileSync(path.join(__dirname, '..', sourcePath, 'docs/zh.md'), 'utf8'));
   assert.match(entry.sourceUrl, /fancyboi999\/ai-engineering-from-scratch-zh\/blob\/main\/.*\/docs\/zh\.md$/);
-  assert.equal(read.headers.get('ratelimit'), null);
+  assert.match(read.headers.get('ratelimit'), /^"client-instance";r=\d+;t=\d+$/);
   const head = await fetch(base + '/api/v1/resource?path=' + encodeURIComponent(sourcePath), { method: 'HEAD' });
   assert.equal(head.status, 200); assert.equal(await head.text(), '');
   for (const header of ['content-type', 'content-length', 'cache-control', 'vary', 'x-api-version', 'link']) assert.equal(head.headers.get(header), read.headers.get(header));
@@ -252,4 +252,26 @@ test('OpenAPI, MCP schemas and generated source snapshot have the same Chinese r
   const llms = fs.readFileSync(path.join(__dirname, '../site/llms.txt'), 'utf8');
   assert.match(llms, /https:\/\/aieng-zh\.cn\/mcp/);
   assert.match(llms, /https:\/\/aieng-zh\.cn\/openapi\.json/);
+});
+
+test('served discovery exposes the ARD manifest, the MCP card icons, and the WebMCP script', async t => {
+  const base = await listen(createServer(), t);
+  for (const route of ['/.well-known/ard.json', '/ard.json']) {
+    const response = await fetch(base + route); assert.equal(response.status, 200, route);
+    assert.match(response.headers.get('content-type'), /^application\/json/, route); assert.equal(response.headers.get('access-control-allow-origin'), '*', route);
+    const manifest = await response.json(); assert.ok(manifest.entries.length >= 3, route);
+    for (const entry of manifest.entries) assert.match(entry.identifier, /^urn:air:aieng-zh\.cn:/);
+  }
+  const card = await (await fetch(base + '/.well-known/mcp.json')).json();
+  for (const icon of card.icons) {
+    const asset = await fetch(base + new URL(icon.src).pathname); assert.equal(asset.status, 200, icon.src); assert.equal(asset.headers.get('content-type'), icon.mimeType, icon.src);
+  }
+  for (const route of ['/', '/lessons/00-setup-and-tooling/01-dev-environment/']) {
+    const html = await (await fetch(base + route)).text();
+    const head = html.slice(0, html.indexOf('</head>'));
+    assert.ok(head.includes('<link rel="ard" href="/.well-known/ard.json">'), route);
+    const script = /<script src="(\/webmcp\.js[^"]*)" defer><\/script>/.exec(head); assert.ok(script, route);
+    const bundle = await fetch(base + script[1].replace(/&amp;/g, '&')); assert.equal(bundle.status, 200, route); assert.match(bundle.headers.get('content-type'), /javascript/);
+    assert.match(await bundle.text(), /document\.modelContext/);
+  }
 });

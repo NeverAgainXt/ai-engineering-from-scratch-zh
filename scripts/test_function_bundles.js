@@ -11,7 +11,7 @@ const { globSync } = createRequire(require.resolve('@vercel/nft'))('glob');
 const ROOT = path.join(__dirname, '..');
 const config = require('../vercel.json');
 const { PAGES } = require('../lib/agent-pages');
-const budgets = { certification: 5, lesson: 30, markdown: 15, 'v1/markdown': 15, og: 10 };
+const budgets = { certification: 5, lesson: 30, markdown: 15, 'v1/markdown': 15, 'v1/search': 20, og: 10 };
 
 test('deployment routing compiles with the Vercel platform parser', () => {
   const transformed = getTransformedRoutes(config);
@@ -51,6 +51,7 @@ async function invoke(handler, url, headers = {}) {
     statusCode: 200,
     headers: {},
     setHeader(name, value) { this.headers[name.toLowerCase()] = String(value); },
+    removeHeader(name) { delete this.headers[name.toLowerCase()]; },
     end(body) { this.body = Buffer.isBuffer(body) ? body : Buffer.from(body || ''); },
   };
   await handler({ method: 'GET', url, query, headers }, response);
@@ -69,6 +70,10 @@ async function smoke(name, root) {
     assert.equal(response.statusCode, 200, response.body.toString());
     assert.match(response.body.toString(), /data-server-rendered="true"/);
     assert.match(response.body.toString(), /\/og\/track\/[^" ]+\.png\?v=[a-f0-9]+/);
+    const markdown = await invoke(handler, `/certification.md?id=${encodeURIComponent(track.id)}&format=md`);
+    assert.equal(markdown.statusCode, 200, markdown.body.toString());
+    assert.match(markdown.headers['content-type'], /^text\/markdown/);
+    assert.match(markdown.body.toString(), /^# .+\n\n> 给 AI agent：/);
   } else if (name === 'lesson') {
     const lessons = Object.values(manifest(root, 'lesson-seo').lessons);
     for (const kind of ['course', 'certification']) {
@@ -82,7 +87,27 @@ async function smoke(name, root) {
       const markdown = await invoke(handler, url, { accept: 'text/markdown' });
       assert.equal(markdown.statusCode, 200);
       assert.match(markdown.headers['content-type'], /^text\/markdown/);
-      assert.equal(markdown.body.toString(), fs.readFileSync(path.join(ROOT, entry.path, 'docs', 'zh.md'), 'utf8'));
+      // 课程 Markdown 在一级标题下多出固定的页头（agent 提示、阶段或认证项目、规范页面）；其余每行对应 docs/zh.md，
+      // 只有相对链接改成以 sourceUrl 为基准的 GitHub 绝对地址，代码围栏内不变。
+      const served = markdown.body.toString().split('\n');
+      const source = fs.readFileSync(path.join(ROOT, entry.path, 'docs', 'zh.md'), 'utf8').split('\n');
+      assert.match(served[2], /^> 给 AI agent：本站索引是 \[\/llms\.txt\]/);
+      assert.match(served[5], /^规范页面：https:\/\/aieng-zh\.cn\//);
+      const body = served.slice(0, 2).concat(served.slice(7));
+      assert.equal(body.length, source.length);
+      const doc = `${entry.sourceUrl.replace('/tree/', '/blob/')}/docs/zh.md`;
+      const rawDoc = doc.replace('https://github.com/', 'https://raw.githubusercontent.com/').replace('/blob/', '/');
+      const links = line => Array.from(line.matchAll(/(!?)\[[^\]]*\]\(([^)\s]+)/g), match => ({ image: match[1], target: match[2] }));
+      const shape = line => line.replace(/\]\([^)\s]+/g, '](');
+      let fence = null;
+      body.forEach((line, at) => {
+        const open = /^\s*(`{3,}|~{3,})/.exec(source[at]);
+        if (open && (!fence || (open[1][0] === fence[0] && open[1].length >= fence.length))) fence = fence ? null : open[1];
+        if (fence || open) return assert.equal(line, source[at], `line ${at + 1}`);
+        assert.equal(shape(line), shape(source[at]), `line ${at + 1}`);
+        const expected = links(source[at]).map(({ image, target }) => (/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(target) ? target : new URL(target, image ? rawDoc : doc).href));
+        assert.deepEqual(links(line).map(link => link.target), expected, `line ${at + 1}`);
+      });
       if (kind === 'course') {
         const [, phaseDir, lessonDir] = /^phases\/([^/]+)\/([^/]+)$/.exec(entry.path);
         const cleanBase = `/learn/${phaseDir.replace(/^\d+-/, '')}/${lessonDir.replace(/^\d+-/, '')}`;
@@ -94,6 +119,13 @@ async function smoke(name, root) {
         }
       }
     }
+  } else if (name === 'v1/search') {
+    for (const [q, accept, expected] of [['注意力机制是如何工作的', 'application/json', /\/lessons\/[a-z0-9-]+\/[a-z0-9-]+\//], ['attention', 'text/markdown', /来源：https:\/\/aieng-zh\.cn\//]]) {
+      const response = await invoke(handler, `/api/v1/search?q=${encodeURIComponent(q)}`, { accept });
+      assert.equal(response.statusCode, 200, `${q}: ${response.body}`);
+      assert.match(response.body.toString(), expected, q);
+    }
+    assert.equal((await invoke(handler, '/api/v1/search')).statusCode, 400);
   } else if (name === 'markdown' || name === 'v1/markdown') {
     for (const targetPath of Object.keys(PAGES)) {
       for (const [accept, expectedType] of [['text/html', /^text\/html/], ['text/markdown', /^text\/markdown/]]) {
