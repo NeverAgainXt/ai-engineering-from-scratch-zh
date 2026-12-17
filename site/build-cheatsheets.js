@@ -42,7 +42,7 @@ const TRACKS = [
   ['manuals', '手册', []],
   ['projects', '项目', []],
 ];
-const FONT_LINK = 'https://fonts.googleapis.com/css2?family=VT323&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&family=JetBrains+Mono:wght@400;500;700&display=swap';
+const FONT_LINK = '/fonts/fonts.css';
 const THEME_SCRIPT = "(function(){var r=document.documentElement,s='';try{s=localStorage.getItem('theme')||'';}catch(_){}r.setAttribute('data-theme',s||(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));function i(){var e=document.getElementById('themeIcon');if(e)e.textContent=r.getAttribute('data-theme')==='light'?'N':'D';}document.addEventListener('DOMContentLoaded',function(){i();var b=document.getElementById('themeToggle');if(b)b.addEventListener('click',function(){var n=r.getAttribute('data-theme')==='light'?'dark':'light';r.setAttribute('data-theme',n);try{localStorage.setItem('theme',n);}catch(_){}i();});});})();";
 const CHEATSHEET_CSS_VERSION = crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, 'cheatsheets.css'))).digest('hex').slice(0, 12);
 const CHEATSHEET_JS_VERSION = crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, 'cheatsheets.js'))).digest('hex').slice(0, 12);
@@ -999,7 +999,7 @@ function indexMain(topics, year, phases) {
   const search = `<div class="cs-search" role="search"><label for="cs-q" class="cs-kicker">搜索主题、任务、命令与术语</label><input id="cs-q" type="search" autocomplete="off" spellcheck="false" placeholder="显存比例、因果掩码、预算" data-index="${BASE}/search.json"><p class="cs-search-count" aria-live="polite"></p><ol class="cs-results" hidden></ol></div>`;
   const tracks = TRACKS.map(([slug, label]) => ({ slug, label, topics: topics.filter(topic => topic.track === slug).sort((a, b) => a.title.localeCompare(b.title)) })).filter(track => track.topics.length);
   const kinds = Object.keys(KIND_LABELS).map(kind => [kind, topics.filter(topic => topic.kind === kind).length]).filter(([, count]) => count);
-  const filters = `<div class="cs-filters"><div class="cs-filter-kinds" role="group" aria-label="按速查表类型筛选"><button type="button" data-kind="" aria-pressed="true">全部 <span>${topics.length}</span></button>${kinds.map(([kind, count]) => `<button type="button" data-kind="${kind}" aria-pressed="false">${KIND_LABELS[kind]} <span>${count}</span></button>`).join('')}</div><nav class="cs-track-nav" aria-label="主题分组">${tracks.map(track => `<a href="${BASE}#t-${track.slug}">${escapeHtml(track.label)} <span>${track.topics.length}</span></a>`).join('')}</nav><p class="cs-filter-count" aria-live="polite"></p></div>`;
+  const filters = `<div class="cs-filters"><div class="cs-filter-kinds" role="group" aria-label="按速查表类型筛选"><button type="button" data-kind="" aria-pressed="true">全部 <span>${topics.length}</span></button>${kinds.map(([kind, count]) => `<button type="button" data-kind="${kind}" aria-pressed="false">${KIND_LABELS[kind]} <span>${count}</span></button>`).join('')}</div><details class="cs-track-menu"><summary>跳到主题分组</summary><nav class="cs-track-nav" aria-label="主题分组">${tracks.map(track => `<a href="${BASE}#t-${track.slug}">${escapeHtml(track.label)} <span>${track.topics.length}</span></a>`).join('')}</nav></details><p class="cs-filter-count" aria-live="polite"></p></div>`;
   const sections = tracks.map(track => `<section class="cs-index-section cs-track" id="t-${track.slug}" aria-labelledby="h-${track.slug}"><h2 id="h-${track.slug}">${escapeHtml(track.label)} <span class="cs-count">${track.topics.length}</span></h2><ol class="cs-tiles">${track.topics.map(tileHtml).join('')}</ol></section>`).join('');
   const byPhase = phases.filter(phase => phase.topics.length).map(phase => `<li id="p-${phase.slug}"><div class="cs-phase-heading"><a class="cs-phase-name" href="/phase/${phase.slug}"><span class="cs-phase-number">${escapeHtml(phase.number)}</span><span>${escapeHtml(phase.label)}</span></a><span class="cs-phase-count">${phase.topics.length} 个主题</span></div><ul class="cs-phase-topics" aria-label="${escapeHtml(phase.label)}的速查表">${phase.topics.map(topic => `<li><a href="${topic.href}">${escapeHtml(topic.title)}</a></li>`).join('')}</ul></li>`).join('');
   const head = `<header class="cs-index-head"><p class="cs-kicker">AI Engineering from Scratch</p><h1>速查表</h1><p class="cs-sub">${topics.length} 张主题海报，汇集工作中常用的任务、命令、代码、图解、默认值与排错方法。内容均来自本课程的正文、手册或项目。</p>${search}${filters}</header>`;
@@ -1033,8 +1033,6 @@ function shell({ title, description, href, card, main, bodyClass, hue = 222, tra
 <meta name="twitter:image" content="${image}">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="${FONT_LINK}" rel="stylesheet">
 ${assets.head}
 <script>${THEME_SCRIPT}</script>${ld}
@@ -1376,7 +1374,7 @@ function checkLinks(built, root = REPO_ROOT) {
   for (const page of built.pages) {
     for (const match of page.html.matchAll(/\shref="([^"]+)"/g)) {
       const href = match[1].replace(/&amp;/g, '&');
-      if (/^https:\/\/fonts\.(?:googleapis|gstatic)\.com/.test(href) || href.startsWith('#')) continue;
+      if (href.startsWith('#')) continue;
       const asset = /^\/([a-z0-9./-]+\.(?:css|js|ico|svg|png))(?:\?.*)?$/.exec(href);
       if (asset) {
         if (!fs.existsSync(path.join(root, 'site', asset[1]))) broken.push({ page: page.href, href });

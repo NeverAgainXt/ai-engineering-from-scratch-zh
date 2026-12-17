@@ -19,7 +19,7 @@ const OUTPUT_DIR = 'interviews';
 const BASE = '/interviews';
 const CARD = 'page/interviews';
 const API_FILE = 'interviews.json';
-const FONT_LINK = 'https://fonts.googleapis.com/css2?family=VT323&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&family=JetBrains+Mono:wght@400;500;700&display=swap';
+const FONT_LINK = '/fonts/fonts.css';
 const THEME_SCRIPT = "(function(){var r=document.documentElement,s='';try{s=localStorage.getItem('theme')||'';}catch(_){}r.setAttribute('data-theme',s||(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));function i(){var e=document.getElementById('themeIcon');if(e)e.textContent=r.getAttribute('data-theme')==='light'?'N':'D';}document.addEventListener('DOMContentLoaded',function(){i();var b=document.getElementById('themeToggle');if(b)b.addEventListener('click',function(){var n=r.getAttribute('data-theme')==='light'?'dark':'light';r.setAttribute('data-theme',n);try{localStorage.setItem('theme',n);}catch(_){}i();});});})();";
 const HEAD_ASSETS = '<link rel="stylesheet" href="/style.css">\n<link rel="stylesheet" href="/code.css">\n<link rel="stylesheet" href="/interviews.css">';
 const BODY_ASSETS = '<script src="/header.js" defer></script>\n<script src="/code-copy.js" defer></script>\n<script src="/interviews.js" defer></script>';
@@ -89,7 +89,7 @@ function localizeLinks(html) {
 }
 
 function renderMarkdown(md, file, root) {
-  return localizeLinks(markdown.parseMd(rewriteLinks(md, file, root), { renderCode }));
+  return localizeLinks(markdown.parseMd(rewriteLinks(md, file, root), { renderCode, lessonIntro: false }));
 }
 
 function inline(md, file, root) {
@@ -146,8 +146,6 @@ function shell({ title, description, href, main, jsonLd, type = 'article', trail
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="${FONT_LINK}" rel="stylesheet">
 ${assets.head}
 <script>${THEME_SCRIPT}</script>${ld}
@@ -214,8 +212,21 @@ function levelChips() {
 function indexMain(built) {
   const total = built.items.length;
   const stats = [[String(built.questions.length), '道面试题'], [String(built.scenarios.length), '个排障场景'], [String(built.cards.length), '个主题卡片'], [String(built.roles.length), '条岗位路线']];
-  const head = `<header class="iv-hero"><div class="iv-hero-copy"><p class="iv-kicker">从零构建 AI 工程</p><h1>面试题库与排障演练</h1><p class="iv-lede">针对真实工程指标、显存与系统架构的 AI 面试题库与故障排查场景。建议先独立思考并口头或书面作答，再展开参考解答。每道题目均关联对应的课程，每个数据指标均来自可复现的真实运行记录。</p></div><dl class="iv-stats">${stats.map(([value, label]) => `<div><dt>${escapeHtml(label)}</dt><dd>${value}</dd></div>`).join('')}</dl></header>`;
-  const controls = `<form class="iv-controls" role="search" data-filters onsubmit="return false" data-markdown-ignore><label class="iv-search"><span class="iv-visually-hidden">搜索题库</span><input type="search" name="q" autocomplete="off" spellcheck="false" placeholder="搜索题库：前缀缓存、Goodput、KV 池、显存量化"></label>${levelChips()}${roleChips(built)}<p class="iv-count" aria-live="polite" data-count>${total} 项内容分布在 ${built.cards.length} 张卡片中</p></form>`;
+  const sample = built.questions.find(item => Number(item.data.level) === 1) || built.items[0];
+  const head = `<header class="iv-hero">
+    <div class="iv-hero-copy">
+      <p class="iv-kicker">模拟面试</p>
+      <h1>面试题库与排障演练</h1>
+      <p class="iv-lede">先口述一道面试题，或排查一次故障，再对照答案检查推理过程，回到原课寻找依据。</p>
+      <p class="iv-totals">${built.questions.length} 道题 · ${built.scenarios.length} 个场景 · ${built.roles.length} 个岗位</p>
+    </div>
+    ${sample ? `<a class="iv-sample" href="${itemHref(sample)}">
+      <span class="iv-kicker">${escapeHtml(built.cardMap.get(sample.card).title)} · L${sample.data.level}</span>
+      <strong>${escapeHtml(sample.data.title)}</strong>
+      <span class="iv-start">试试这${sample.data.kind === 'scenario' ? '个场景' : '道题'} <span aria-hidden="true">→</span></span>
+    </a>` : ''}
+  </header>`;
+  const controls = `<form class="iv-controls" role="search" data-filters onsubmit="return false" data-markdown-ignore><label class="iv-search"><span class="iv-visually-hidden">搜索题库</span><input type="search" name="q" autocomplete="off" spellcheck="false" placeholder="搜索题库：前缀缓存、Goodput、KV 池、显存量化"></label>${levelChips()}<details class="iv-roles"><summary>选择岗位</summary>${roleChips(built)}</details><button type="reset" class="iv-reset">清除筛选</button><p class="iv-count" aria-live="polite" data-count>${total} 项内容分布在 ${built.cards.length} 张卡片中</p></form>`;
   const groups = built.groups.map(group => {
     const cards = built.cards.filter(card => card.group === group.id);
     return `<section class="iv-group" data-group-section="${group.id}" data-group="${group.id}" aria-labelledby="g-${group.id}"><div class="iv-group-head"><h2 id="g-${group.id}">${escapeHtml(group.title)}</h2><p>${escapeHtml(group.summary)}</p></div><ul class="iv-grid">${cards.map(card => cardTile(card, built)).join('')}</ul></section>`;
@@ -243,7 +254,7 @@ function cardMain(card, built) {
   const items = built.byCard.get(card.id);
   const roles = built.roles.filter(role => role.cards.includes(card.id)).map(role => `<span class="iv-role">${escapeHtml(role.title)}</span>`).join('');
   const head = `<header class="iv-card-head" data-group="${card.group}">${crumbs([[BASE, '面试题库'], [`${BASE}/${card.id}`, card.title]])}<p class="iv-kicker">${escapeHtml(group.title)}</p><h1>${escapeHtml(card.title)}</h1><p class="iv-lede">${escapeHtml(card.summary)}</p><div class="iv-card-facts"><span>已收录 ${items.length} 题，计划 ${card.planned} 题</span>${levelMix(items)}</div><p class="iv-roles"><span class="iv-roles-label">适用岗位</span>${roles}</p></header>`;
-  const controls = `<form class="iv-controls iv-controls-slim" data-filters onsubmit="return false">${levelChips()}<p class="iv-count" aria-live="polite" data-count>${items.length} 题</p></form>`;
+  const controls = `<form class="iv-controls iv-controls-slim" data-filters onsubmit="return false">${levelChips()}<button type="reset" class="iv-reset">清除筛选</button><p class="iv-count" aria-live="polite" data-count>${items.length} 题</p></form>`;
   const list = `<ol class="iv-list" data-list>${items.map(item => itemRow(item, built, false)).join('')}</ol><p class="iv-empty" data-empty hidden>没有符合此难度的题目。</p>`;
   return `<main id="main" class="iv-page iv-card-page" data-interviews-card="${card.id}">${head}${controls}${list}${sourceLinks(card, built.root)}</main>`;
 }

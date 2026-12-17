@@ -32,7 +32,7 @@ const LEARN_HEADING = '边做边学';
 // 译者统一把上游的 “Learn it by building” 译为“边做边学”；英文标题仍识别，避免未译文件多出一节自动课程列表。
 const LEARN_HEADINGS = [LEARN_HEADING, 'Learn it by building'];
 const HIDDEN_KEYS = ['phrase', 'searches', 'difficulty', 'searches_date', 'searches_source'];
-const KEYS = ['slug', 'type', 'group', 'title', 'description', 'updated', 'lessons', 'sources', 'faq'].concat(HIDDEN_KEYS);
+const KEYS = ['slug', 'type', 'edition', 'group', 'title', 'description', 'updated', 'lessons', 'sources', 'faq'].concat(HIDDEN_KEYS);
 const KINDS = {
   comparison: {
     type: 'comparison',
@@ -43,11 +43,16 @@ const KINDS = {
     kicker: '对比',
     search: '对比',
     id: slug => slug,
-    indexTitle: 'AI 工程对比：该用哪个、什么时候用',
+    indexTitle: 'AI 工程对比：模型、工具与课程怎么选',
     indexHeading: 'AI 工程对比',
-    indexLede: '针对 AI 工具、技术和课程，并排回答“我该用哪个”。每页都有对比表，并列出讲授该主题的免费课程；概念与工具类对比还附有两边都能运行的代码。',
-    indexDescription: count => `${count} 篇 AI 工具、技术与课程的并排对比。每篇都有对比表和免费课程，概念与工具类对比还附两边的代码。`,
-    groups: [{ id: 'concepts', heading: '概念与工具' }, { id: 'courses', heading: '课程与学习路线' }],
+    indexLede: '把技术、工具和课程放在一起比较。概念与工具类对比还附有两套可运行的代码，换个输入，看看选择会不会跟着变。',
+    indexDescription: count => `${count} 篇 AI 工程对比，涵盖 RAG、微调、agent 和课程。概念与工具类对比还附有双方的示例代码。`,
+    picks: [
+      ['rag-vs-fine-tuning', 'RAG 与微调', '价格每周都变，就检索最新价目表。模型总把格式写错，先给它几个示例。'],
+      ['bm25-vs-vector-search', 'BM25 与向量检索', '先搜错误码，再用自己的话描述同一个错误。哪种方法两次都能找到解决办法？'],
+      ['precision-vs-recall', '精确率与召回率', '有八条告警报对了。除以所有告警数是精确率，除以实际事故总数是召回率。'],
+    ],
+    groups: [{ id: 'concepts', heading: '概念与工具' }, { id: 'courses', heading: '课程与学习路线', jump: '课程' }],
     more: '更多对比',
     all: '全部对比',
   },
@@ -60,15 +65,25 @@ const KINDS = {
     kicker: '实操指南',
     search: '实操指南',
     id: slug => slug.replace(/^how-to-(?=[a-z0-9])/, ''),
-    indexTitle: 'AI 工程实操指南：免费的分步学习路线',
+    indexTitle: 'AI 工程实操指南：RAG、agent 与机器学习',
     indexHeading: 'AI 工程实操指南',
-    indexLede: '每篇指南只回答一个问题，按步骤展开。每一步都标出讲授它的免费课程及其预计用时。',
-    indexDescription: count => `${count} 篇分步 AI 工程实操指南。每一步都标出讲授它的免费课程，附可运行的代码。`,
+    indexLede: '搭建第一个 agent，或排查 RAG 流水线的错误。运行 Python 示例，核对输出，再跟着每一步的免费课程深入学习。',
+    indexDescription: count => `${count} 篇免费 AI 工程指南。跟着 Python 示例和运行结果搭建 RAG 流水线、测试 AI agent、选择分类阈值。`,
+    picks: [
+      ['build-a-rag-pipeline', '根据文档回答问题', '给两种套餐设不同的退款期限。答出正确期限，再给出对应的原文。'],
+      ['evaluate-rag', '排查答错的原因', '给答错的问题换上正确段落，再问一次。先改检索还是先改生成？'],
+      ['test-an-ai-agent', '找出重复操作', '改一次预约。核对日历，再数数 agent 发出了几封邮件。'],
+    ],
+    groups: [
+      { id: 'start', heading: '入门实践', jump: '入门' },
+      { id: 'retrieval', heading: '检索与 RAG', jump: 'RAG' },
+      { id: 'evaluation', heading: '测试与评估', jump: '评估' },
+    ],
     more: '更多实操指南',
     all: '全部实操指南',
   },
 };
-const FONT_LINK = 'https://fonts.googleapis.com/css2?family=VT323&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&family=JetBrains+Mono:wght@400;500;700&display=swap';
+const FONT_LINK = '/fonts/fonts.css';
 const THEME_SCRIPT = "(function(){var r=document.documentElement,s='';try{s=localStorage.getItem('theme')||'';}catch(_){}r.setAttribute('data-theme',s||(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));function i(){var e=document.getElementById('themeIcon');if(e)e.textContent=r.getAttribute('data-theme')==='light'?'N':'D';}document.addEventListener('DOMContentLoaded',function(){i();var b=document.getElementById('themeToggle');if(b)b.addEventListener('click',function(){var n=r.getAttribute('data-theme')==='light'?'dark':'light';r.setAttribute('data-theme',n);try{localStorage.setItem('theme',n);}catch(_){}i();});});})();";
 const HEAD_ASSETS = '<link rel="stylesheet" href="/style.css">\n<link rel="stylesheet" href="/hubs.css">\n<link rel="stylesheet" href="/code.css">\n<link rel="stylesheet" href="/compare.css">';
 const BODY_ASSETS = '<script src="/header.js" defer></script>\n<script src="/code-copy.js" defer></script>';
@@ -259,6 +274,7 @@ function entryErrors(entry, context) {
   if (!SLUG.test(text('slug'))) errors.push('slug must be lowercase words joined by hyphens');
   else if (text('slug') !== path.basename(file, '.md')) errors.push(`slug "${data.slug}" must match the file name`);
   if (data.type !== kind.type) errors.push(`type must be "${kind.type}" for a file in ${kind.source}/`);
+  if (data.edition !== undefined && data.edition !== 'zh-original') errors.push('edition must be zh-original for a Chinese supplement; omit it for translations');
   const groups = (kind.groups || []).map(group => group.id);
   if (data.group !== undefined && !groups.includes(data.group)) errors.push(groups.length ? `group must be one of: ${groups.join(', ')}` : `group is not used for a file in ${kind.source}/`);
   if (!text('title')) errors.push('title is missing');
@@ -407,8 +423,6 @@ function shell({ title, description, href, ogType, modified, jsonLd, main }, ass
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="${FONT_LINK}" rel="stylesheet">
 ${assets.head}
 <script>${THEME_SCRIPT}</script>
@@ -489,11 +503,29 @@ function moreHtml(entry, entries) {
   const others = Object.values(KINDS).filter(other => other !== kind && entries.some(item => item.kind === other));
   const list = peers.length ? `<ul class="hub-columns">${peers.map(peer => `<li><a href="${peer.href}">${escapeHtml(peer.data.title)}</a></li>`).join('')}</ul>` : '';
   const links = [`<a href="${kind.base}">${kind.all}</a>`].concat(others.map(other => `<a href="${other.base}">${other.all}</a>`), ['<a href="/catalog">课程目录</a>']);
-  return `<section class="hub-section" aria-labelledby="more"><h2 id="more">${kind.more}</h2>${list}<p>${links.join(' · ')}</p></section>`;
+  return `<nav class="hub-section" aria-labelledby="more"><h2 id="more">${kind.more}</h2>${list}<p>${links.join(' · ')}</p></nav>`;
 }
 
 function trail(entry) {
   return [{ name: '首页', href: '/' }, { name: entry.kind.crumb, href: entry.kind.base }, { name: entry.data.title, href: entry.href }];
+}
+
+// 同一份署名用于正文、Markdown 与结构化数据。中文版补充材料不冒充上游原文。
+function attribution(entry) {
+  if (entry.data.edition === 'zh-original') {
+    const label = '中文版补充 · AI 辅助编写';
+    const source = `${REPO}/blob/main/${entry.file}`;
+    return {
+      schema: { author: { '@type': 'Organization', '@id': `${ORIGIN}/#org`, name: 'AI 工程从零开始 · 简体中文版', url: `${ORIGIN}/` } },
+      html: `${label} · <a href="${escapeHtml(source)}">查看源码</a>`,
+      markdown: `${label} · [查看源码](${source})`,
+    };
+  }
+  return {
+    schema: { author: AUTHOR, translator: TRANSLATOR },
+    html: `原文作者 ${AUTHOR.name} · <a href="/about">中文版由 ${TRANSLATOR.name} 维护</a>`,
+    markdown: `原文作者：${AUTHOR.name}；中文版维护：${TRANSLATOR.name}`,
+  };
 }
 
 function pageJsonLd(entry, lessons) {
@@ -511,8 +543,7 @@ function pageJsonLd(entry, lessons) {
       inLanguage: 'zh-CN',
       isAccessibleForFree: true,
       dateModified: data.updated,
-      author: AUTHOR,
-      translator: TRANSLATOR,
+      ...attribution(entry).schema,
       publisher: { '@type': 'Organization', name: SITE_NAME, url: `${ORIGIN}/` },
       isPartOf: { '@type': 'Course', name: SITE_NAME, url: `${ORIGIN}/` },
       hasPart: lessons.map(lesson => ({ '@type': 'LearningResource', name: lesson.title, url: ORIGIN + lesson.href })),
@@ -536,7 +567,7 @@ function entryPage(entry, entries, context, assets) {
   const ledeHtml = renderMarkdown(lead).replace(/^<p>/, '<p class="hub-lede">');
   const main = `<main id="main" class="hub-page cmp-page"><div class="container hub-wrap">${breadcrumbHtml(trail(entry))}`
     + `<article><header class="hub-hero"><p class="hub-kicker">${kind.kicker}</p><h1>${escapeHtml(data.title)}</h1>${ledeHtml}`
-    + `<p class="cmp-updated">最后更新：<time datetime="${data.updated}">${longDate(data.updated)}</time> · 原文作者 ${AUTHOR.name} · <a href="/about">中文版由 ${TRANSLATOR.name} 维护</a></p></header>`
+    + `<p class="cmp-updated">最后更新：<time datetime="${data.updated}">${longDate(data.updated)}</time> · ${attribution(entry).html}</p></header>`
     + body.html
     + (body.hasLearn ? '' : learnHtml(lessons))
     + sourcesHtml(data.sources)
@@ -552,6 +583,12 @@ function indexSections(kind, entries) {
   return groups.length > 1 ? groups : [{ id: 'all', heading: kind.all, members }];
 }
 
+function indexPicks(kind, entries) {
+  const hrefs = new Set(entries.map(entry => entry.href));
+  return kind.picks.map(([id, label, example]) => ({ href: `${kind.base}/${id}`, label, example }))
+    .filter(pick => hrefs.has(pick.href));
+}
+
 function indexPage(kind, entries, assets) {
   const sections = indexSections(kind, entries);
   const members = sections.flatMap(section => section.members);
@@ -559,12 +596,17 @@ function indexPage(kind, entries, assets) {
   const url = ORIGIN + kind.base;
   const crumbs = [{ name: '首页', href: '/' }, { name: kind.crumb, href: kind.base }];
   const description = kind.indexDescription(members.length);
+  const picks = indexPicks(kind, members);
+  const examples = picks.map(pick => `<li><a href="${pick.href}">${escapeHtml(pick.label)}</a><p>${escapeHtml(pick.example)}</p></li>`).join('');
+  const jumps = sections.map(section => `<a href="${kind.base}#${section.id}">${escapeHtml(section.jump || section.heading)} (${section.members.length})</a>`).join('');
   const item = entry => `<li><div><a href="${entry.href}">${escapeHtml(entry.data.title)}</a><p>${escapeHtml(entry.data.description)}</p>`
     + `<p class="hub-meta">更新于 <time datetime="${entry.data.updated}">${longDate(entry.data.updated)}</time></p></div></li>`;
   const lists = sections.map(section => `<section class="hub-section" aria-labelledby="${section.id}"><h2 id="${section.id}">${escapeHtml(section.heading)}</h2><ul class="hub-lessons">${section.members.map(item).join('')}</ul></section>`).join('');
   const links = others.map(other => `<a href="${other.base}">${other.all}</a>`).concat(['<a href="/catalog">课程目录</a>', '<a href="/glossary">术语表</a>']);
   const main = `<main id="main" class="hub-page cmp-page"><div class="container hub-wrap">${breadcrumbHtml(crumbs)}`
     + `<header class="hub-hero"><p class="hub-kicker">共 ${members.length} 篇</p><h1>${escapeHtml(kind.indexHeading)}</h1><p class="hub-lede">${escapeHtml(kind.indexLede)}</p></header>`
+    + (sections.length > 1 ? `<nav class="cmp-jumps" aria-label="跳到分组">${jumps}</nav>` : '')
+    + (examples ? `<ul class="cmp-picks" aria-label="实操示例">${examples}</ul>` : '')
     + lists
     + `<section class="hub-section" aria-labelledby="more"><h2 id="more">继续阅读</h2><p>${links.join(' · ')}</p></section></div></main>`;
   const jsonLd = [
@@ -647,7 +689,7 @@ function entryMarkdown(entry, context) {
       .replace(/\[[^\]]*\]\((\/learn\/[a-z0-9-]+\/[a-z0-9-]+)\)/g, (whole, href) => (context.cleanLessons.has(href) ? `[${context.cleanLessons.get(href).title}](${href})` : whole))
       .replace(/\[[^\]]*\]\((\/lessons\/[a-z0-9-]+\/[a-z0-9-]+\/)\)/g, (whole, href) => (context.staticLessons.has(href) ? `[${context.staticLessons.get(href).title}](${href})` : whole));
   }));
-  const lines = [`# ${data.title}`, '', `规范页面：${ORIGIN}${entry.href}`, `最后更新：${data.updated}`, `原文作者：${AUTHOR.name}；中文版维护：${TRANSLATOR.name}`, '', body];
+  const lines = [`# ${data.title}`, '', `规范页面：${ORIGIN}${entry.href}`, `最后更新：${data.updated}`, attribution(entry).markdown, '', body];
   if (!proseLines(entry.body).some(isLearnHeading)) {
     lines.push('', `## ${LEARN_HEADING}`, '', '下面这些免费课程从零讲解每一步：', '');
     for (const lesson of data.lessons.map(item => context.lessons.get(item))) lines.push(`- [${lesson.title}](${ORIGIN}${lesson.href})\n  ${lessonMeta(lesson)}`);
@@ -663,6 +705,8 @@ function entryMarkdown(entry, context) {
 function indexMarkdown(kind, entries) {
   const sections = indexSections(kind, entries);
   const lines = [`# ${kind.indexHeading}`, '', `规范页面：${ORIGIN}${kind.base}`, '', kind.indexLede, ''];
+  const picks = indexPicks(kind, entries);
+  if (picks.length) lines.push(...picks.map(pick => `- [${pick.label}](${ORIGIN}${pick.href}) · ${pick.example}`), '');
   sections.forEach((section, index) => {
     if (sections.length > 1) lines.push(...(index ? [''] : []), `## ${section.heading}`, '');
     for (const entry of section.members) lines.push(`- [${entry.data.title}](${ORIGIN}${entry.href})：${entry.data.description} 更新于 ${longDate(entry.data.updated)}。`);
